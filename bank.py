@@ -8,6 +8,12 @@ from saving_account import SavingAccount
 
 
 class Bank:
+    ACCOUNT_TYPES = {
+        "debit": BankAccount,
+        "saving": SavingAccount,
+        "credit": CreditAccount,
+    }
+
     def __init__(self, name):
         self.name = name
         self._clients = {}
@@ -21,43 +27,49 @@ class Bank:
 
     def register_client(self, name):
         self._clients[name] = Client(name)
+
         account = BankAccount(
-            number=self.generate_account_number(), owner=self._clients[name]
+            number=self.generate_account_number(),
+            owner=self._clients[name]
         )
+
         self._clients[name].add_account(account)
 
     def add_new_account_to_client(self, account_type, client_name):
-        if account_type == "credit":
-            account = CreditAccount(
-                number=self.generate_account_number(),
-                owner=self.find_client(client_name),
-                balance=0
+        if account_type not in self.ACCOUNT_TYPES:
+            raise ValueError(
+                "Тип счета должен быть debit, saving или credit"
             )
-        elif account_type == "saving":
-            account = SavingAccount(
-                number=self.generate_account_number(),
-                owner=self.find_client(client_name),
-                balance=0
-            )
-        else:
-            account = BankAccount(number=self.generate_account_number(), owner=self.find_client(client_name), balance=0)
+
         client = self.find_client(client_name)
+        account_class = self.ACCOUNT_TYPES[account_type]
 
         for client_account in client.accounts:
-            if isinstance(client_account, type(account)):
-                raise ThisAccountTypeAlreadyExistsError
+            if type(client_account) is account_class:
+                raise ThisAccountTypeAlreadyExistsError(account_type)
 
-        self.find_client(client_name).add_account(account)
+        account = account_class(
+            number=self.generate_account_number(),
+            owner=client,
+            balance=0
+        )
+
+        client.add_account(account)
 
     def _find_account(self, account_number):
         for client in self._clients.values():
-            for accounts in client._accounts:
-                if accounts.number == account_number:
-                    return accounts
+            for account in client.accounts:
+                if account.number == account_number:
+                    return account
+
+        return None
 
     def transfer(self, from_account, to_account, amount):
         account1 = self._find_account(from_account)
         account2 = self._find_account(to_account)
+
+        if account1 is None or account2 is None:
+            raise ValueError("Счет не найден")
 
         account1.withdraw(amount)
         account2.deposit(amount)
